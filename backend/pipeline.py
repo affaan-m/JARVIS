@@ -167,7 +167,14 @@ class CapturePipeline:
                     person_data["name"] = resolved_name
                     person_data["status"] = "identified"
 
-                await self._db.store_person(person_id, person_data)
+                try:
+                    await self._db.store_person(person_id, person_data)
+                except Exception as exc:
+                    logger.error(
+                        "Failed to store person={} from capture={} frame={}: {}",
+                        person_id, capture_id, frame_idx, exc,
+                    )
+                    continue
                 persons_created.append(person_id)
 
                 if resolved_name:
