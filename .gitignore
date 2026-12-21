@@ -47,3 +47,4 @@ agent_credentials.json
 output/
 conversasion.md
 conversation.md
+*.keystore

@@ -31,6 +31,14 @@ class ArcFaceEmbedder:
     def embed(self, face: DetectedFace, image_data: bytes) -> list[float]:
         """Generate a pseudo-embedding for a detected face.
 
+        shortcut: stub returns deterministic pseudo-embeddings derived from the
+        bounding box, NOT a real ArcFace vector. Identical faces in different
+        frames get different vectors, and different faces can collide — so this
+        must never be used for identification decisions. Replace with insightface
+        + onnxruntime ArcFace before any demo that identifies people.
+
+        Raises NotImplementedError so callers cannot silently trust fake matches.
+
         Args:
             face: The detected face with bounding box.
             image_data: Raw image bytes (used for deterministic hashing).
@@ -38,6 +46,10 @@ class ArcFaceEmbedder:
         Returns:
             512-dimensional float vector.
         """
+        raise NotImplementedError(
+            "ArcFaceEmbedder is a stub — real ArcFace (insightface + onnxruntime) "
+            "not integrated yet. Do not use embed() for identification decisions."
+        )
         # Create a deterministic seed from bbox + a hash of the crop region
         bbox = face.bbox
         seed_str = f"{bbox.x:.4f}:{bbox.y:.4f}:{bbox.width:.4f}:{bbox.height:.4f}"

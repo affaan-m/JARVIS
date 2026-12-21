@@ -295,9 +295,29 @@ async def identify(body: IdentifyRequest) -> IdentifyResponse:
     """Identify a person by name + image URL. Downloads the image, runs the full pipeline."""
     capture_id = f"identify_{uuid4().hex[:12]}"
 
+    parsed = httpx.URL(body.image_url)
+    if parsed.scheme not in {"http", "https"}:
+        raise HTTPException(status_code=400, detail="image_url must be http or https")
+    host = parsed.host
+    if host is None:
+        raise HTTPException(status_code=400, detail="image_url has no host")
+    # Block SSRF to private / loopback / reserved ranges (RFC1918 etc.)
+    blocked = (
+        host == "localhost"
+        or host.endswith(".local")
+        or host in {"127.0.0.1", "::1", "0.0.0.0"}
+        or host.startswith("10.")
+        or host.startswith("172.") and host.split(".")[1] in {str(i) for i in range(16, 32)}
+        or host.startswith("192.168.")
+        or host.startswith("169.254.")
+        or host.startswith("fc00:")
+        or host.startswith("fe80:")
+    )
+    if blocked:
+        raise HTTPException(status_code=400, detail="image_url points to a private address")
     async with httpx.AsyncClient(timeout=30.0) as client:
         try:
-            resp = await client.get(body.image_url)
+            resp = await client.get(str(parsed))
             resp.raise_for_status()
         except httpx.HTTPStatusError as exc:
             raise HTTPException(
@@ -395,7 +415,18 @@ async def stream_research(person_name: str, image_url: str | None = None):
                 },
             )
         except Exception as exc:
-            logger.warning("Failed to create person in Convex: {}", exc)
+            logger.error("Failed to create person in Convex: {}", exc)
+            yield {
+                "event": "error",
+                "data": _json.dumps({
+                    "person_id": None,
+                    "person_name": person_name,
+                    "image_url": image_url,
+                    "error": f"Failed to create person record: {exc}",
+                }),
+            }
+            logger.info("SSE stream ended for {} (person creation failed)", person_name)
+            return
 
         # Send init event IMMEDIATELY so frontend gets feedback right away
         yield {

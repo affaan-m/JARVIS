@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import uuid4
 
 
 class InMemoryDatabaseGateway:
@@ -31,3 +32,28 @@ class InMemoryDatabaseGateway:
     async def store_capture(self, capture_id: str, metadata: dict[str, Any]) -> str:
         self._captures[capture_id] = {**metadata, "capture_id": capture_id}
         return capture_id
+
+    async def list_persons_with_dossiers(self) -> list[dict[str, Any]]:
+        """Return all in-memory persons that have a completed dossier."""
+        return [
+            p for p in self._persons.values()
+            if p.get("dossier") or p.get("status") in {"enriched", "complete"}
+        ]
+
+    async def create_connection(
+        self,
+        person_a_id: str,
+        person_b_id: str,
+        relationship_type: str,
+        description: str,
+    ) -> str:
+        """Create a connection between two in-memory persons."""
+        conn_id = f"conn_{uuid4().hex[:12]}"
+        self._connections.setdefault(conn_id, {
+            "connection_id": conn_id,
+            "person_a_id": person_a_id,
+            "person_b_id": person_b_id,
+            "relationship_type": relationship_type,
+            "description": description,
+        })
+        return conn_id
